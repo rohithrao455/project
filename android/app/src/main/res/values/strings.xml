@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Battery Alarm</string>
+    <string name="channel_name">Charge Alarm</string>
+    <string name="channel_desc">Notifies when charge reaches threshold</string>
+</resources>

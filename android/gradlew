@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+APP_HOME=$(cd "${0%/*}" ; pwd)
+JAVA_CMD=java
+CLASSPATH="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
+WRAPPER_MAIN=org.gradle.wrapper.GradleWrapperMain
+exec "$JAVA_CMD" -Dorg.gradle.appname=gradlew -classpath "$CLASSPATH" $WRAPPER_MAIN "$@"

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Battery Charge Alarm</title>
+<style>
+html,body{margin:0;padding:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",sans-serif;background:#0f172a;color:#e2e8f0}
+.container{max-width:640px;margin:0 auto;padding:24px}
+.card{background:#111827;border:1px solid #1f2937;border-radius:16px;padding:20px}
+.row{display:flex;justify-content:space-between;align-items:center;margin:12px 0}
+.big{font-size:40px;font-weight:700}
+.status{font-size:14px;opacity:.8}
+.slider{width:100%}
+.btn{display:inline-block;background:#22c55e;color:#071411;border:none;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:600;margin-right:8px}
+.btn.secondary{background:#374151;color:#e5e7eb}
+.btn.danger{background:#ef4444;color:#fff}
+.btn:disabled{opacity:.5}
+.hint{font-size:13px;opacity:.7;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="card">
+<div class="row">
+<div id="percent" class="big">--%</div>
+<div id="charging" class="status">Detecting</div>
+</div>
+<div class="row">
+<div style="flex:1">
+<input id="threshold" class="slider" type="range" min="40" max="100" step="1">
+<div class="row">
+<div>Alarm at</div>
+<div><span id="thresholdDisplay">--</span>%</div>
+<div class="hint" style="margin-left:8px">Recommended 80–85%</div>
+</div>
+</div>
+</div>
+<div class="row" style="flex-wrap:wrap;gap:8px">
+<button id="enable" class="btn">Enable Alarm</button>
+<button id="stop" class="btn danger" disabled>Stop Alarm</button>
+<button id="test" class="btn secondary">Test Alarm</button>
+</div>
+<div id="support" class="hint"></div>
+</div>
+</div>
+<script>
+let battery=null
+let monitoring=false
+let threshold=Number(localStorage.getItem('alarm_threshold')||80)
+const percentEl=document.getElementById('percent')
+const chargingEl=document.getElementById('charging')
+const thresholdEl=document.getElementById('threshold')
+const thresholdDisplay=document.getElementById('thresholdDisplay')
+const enableBtn=document.getElementById('enable')
+const stopBtn=document.getElementById('stop')
+const testBtn=document.getElementById('test')
+const supportEl=document.getElementById('support')
+let audioCtx=null
+let oscillator=null
+let gainNode=null
+let alarmInterval=null
+let alarmPlaying=false
+thresholdEl.value=threshold
+thresholdDisplay.textContent=String(threshold)
+thresholdEl.addEventListener('input',e=>{threshold=Number(e.target.value);thresholdDisplay.textContent=String(threshold);localStorage.setItem('alarm_threshold',String(threshold));checkAlarm()})
+enableBtn.addEventListener('click',()=>{monitoring=true;enableBtn.disabled=true;enableBtn.textContent='Alarm Enabled';initAudio();checkAlarm()})
+stopBtn.addEventListener('click',()=>{stopAlarm();monitoring=false;enableBtn.disabled=false;enableBtn.textContent='Enable Alarm'})
+testBtn.addEventListener('click',()=>{initAudio();startAlarm();setTimeout(()=>{stopAlarm()},3000)})
+function initAudio(){
+if(audioCtx) return
+audioCtx=new (window.AudioContext||window.webkitAudioContext)()
+oscillator=audioCtx.createOscillator()
+oscillator.type='sine'
+oscillator.frequency.value=880
+gainNode=audioCtx.createGain()
+gainNode.gain.setValueAtTime(0,audioCtx.currentTime)
+oscillator.connect(gainNode).connect(audioCtx.destination)
+oscillator.start()
+}
+function startAlarm(){
+if(!audioCtx) return
+if(alarmPlaying) return
+alarmPlaying=true
+stopBtn.disabled=false
+let on=false
+clearInterval(alarmInterval)
+alarmInterval=setInterval(()=>{on=!on;gainNode.gain.setValueAtTime(on?0.2:0,audioCtx.currentTime)},500)
+}
+function stopAlarm(){
+if(!alarmPlaying) return
+alarmPlaying=false
+stopBtn.disabled=true
+clearInterval(alarmInterval)
+gainNode.gain.setValueAtTime(0,audioCtx.currentTime)
+}
+function updateUI(){
+if(!battery) return
+percentEl.textContent=Math.round(battery.level*100)+'%'
+chargingEl.textContent=battery.charging?"Charging":"Not Charging"
+}
+function checkAlarm(){
+if(!battery) return
+const pct=Math.round(battery.level*100)
+if(monitoring&&pct>=threshold){startAlarm()}else{if(alarmPlaying){stopAlarm()}}
+}
+async function setupBattery(){
+if(!('getBattery' in navigator)){supportEl.textContent='Battery API not available in this browser. Use supported Android browsers.';return}
+battery=await navigator.getBattery()
+updateUI()
+battery.addEventListener('levelchange',()=>{updateUI();checkAlarm()})
+battery.addEventListener('chargingchange',()=>{updateUI();if(!battery.charging&&alarmPlaying){stopAlarm()};checkAlarm()})
+}
+setupBattery()
+</script>
+</body>
+</html>
